@@ -245,11 +245,12 @@ class _WeightFormState extends State<_WeightForm> {
               TextField(
                 controller: note,
                 enabled: !busy,
-                minLines: 2,
-                maxLines: 5,
+                minLines: 1,
+                maxLines: 3,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
                   labelText: 'Note (optional)',
+                  isDense: true,
                   hintText: 'For example: Started bulking',
                 ),
               ),

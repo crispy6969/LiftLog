@@ -64,10 +64,12 @@ void main() {
   );
 
   test(
-    'fractional reps persist exactly and fresh drafts seed blank matching sets',
+    'fresh drafts copy the latest set values and preserve unfinished input',
     () async {
       final id = await repository.saveExercise('Bench', {});
-      final draft = EntryDraft.empty();
+      final draft = EntryDraft.empty()
+        ..performedAtMs = 1600000000000
+        ..note = 'Previous workout note';
       draft.sets.first
         ..weight = '80'
         ..reps = '7.5';
@@ -83,21 +85,27 @@ void main() {
       ]);
       final controller = EntryController(repository, id);
       await controller.load();
-      expect(controller.draft.sets, hasLength(3));
-      expect(
-        controller.draft.sets.every((s) => s.weight.isEmpty && s.reps.isEmpty),
-        isTrue,
-      );
+      expect(controller.draft.sets.map((set) => (set.weight, set.reps)), [
+        ('80', '7.5'),
+        ('75', '7.1'),
+        ('70', '6'),
+      ]);
+      expect(controller.draft.note, isEmpty);
+      expect(controller.draft.performedAtMs, greaterThan(draft.performedAtMs));
+      expect(controller.draft.editingEntryId, isNull);
       expect(controller.comparison!.sets.first.reps, 7.5);
       controller.draft.sets.removeLast();
+      controller.draft.sets.first.reps = '';
       controller.changed();
       await controller.flush();
       controller.dispose();
       final resumed = EntryController(repository, id);
       await resumed.load();
       expect(resumed.draft.sets, hasLength(2));
+      expect(resumed.draft.sets.first.reps, isEmpty);
       await resumed.discard();
       expect(resumed.draft.sets, hasLength(3));
+      expect(resumed.draft.sets.first.reps, '7.5');
       resumed.dispose();
     },
   );
@@ -156,7 +164,9 @@ void main() {
       json.remove('locations');
       json.remove('body_weights');
       for (final dynamic row in json['exercises'] as List<dynamic>) {
-        (row as Map<String, dynamic>).remove('location_id');
+        (row as Map<String, dynamic>)
+          ..remove('location_id')
+          ..remove('note');
       }
       for (final dynamic row in json['entry_sets'] as List<dynamic>) {
         final set = row as Map<String, dynamic>;
@@ -168,84 +178,91 @@ void main() {
     },
   );
 
-  test(
-    'v1 on-disk migration preserves IDs, memberships, notes, drafts and FK protection',
-    () async {
-      final folder = await Directory(
-        'build/test_databases',
-      ).create(recursive: true);
-      final path =
-          '${folder.absolute.path}/migration-${DateTime.now().microsecondsSinceEpoch}.db';
-      final old = await databaseFactoryFfiNoIsolate.openDatabase(
-        path,
-        options: OpenDatabaseOptions(
-          version: 1,
-          onCreate: (db, _) async {
-            for (final statement in File(
-              'test/fixtures/schema_v1.sql',
-            ).readAsStringSync().split(';')) {
-              if (statement.trim().isNotEmpty) await db.execute(statement);
-            }
-          },
-        ),
-      );
-      await old.insert('exercises', {
-        'id': 41,
-        'name': 'Bench',
-        'name_key': 'bench',
-      });
-      await old.insert('split_days', {
-        'id': 9,
-        'name': 'Push',
-        'name_key': 'push',
-      });
-      await old.insert('exercise_split_days', {
-        'exercise_id': 41,
-        'split_day_id': 9,
-      });
-      await old.insert('exercise_entries', {
-        'id': 52,
-        'exercise_id': 41,
-        'performed_at_ms': 1600000000000,
-        'performed_utc_offset_minutes': 120,
-        'note': 'Original note',
-        'created_at_ms': 1600000000000,
-        'updated_at_ms': 1600000000000,
-      });
-      await old.insert('entry_sets', {
-        'id': 61,
-        'entry_id': 52,
-        'position': 1,
-        'weight_grams': 80000,
-        'reps': 7,
-      });
-      await old.insert('entry_drafts', {
-        'exercise_id': 41,
-        'editing_entry_id': 52,
-        'payload_json': EntryDraft.empty().encode(),
-        'updated_at_ms': 1600000000000,
-      });
-      await old.close();
-      final migrated = await AppDatabase.open(
-        factory: databaseFactoryFfiNoIsolate,
-        path: path,
-      );
-      try {
-        expect(await migrated.getVersion(), 2);
-        final repo = TrackerRepository(migrated);
-        expect((await repo.history(41)).single.sets.single.repsTenths, 70);
-        expect((await repo.history(41)).single.note, 'Original note');
-        expect((await repo.draft(41))!.editingEntryId, 52);
-        expect(await repo.memberships(41), {9});
-        expect(await migrated.rawQuery('PRAGMA foreign_key_check'), isEmpty);
-        await expectLater(
-          repo.deleteEmptyExercise(41),
-          throwsA(isA<DatabaseException>()),
+  for (final version in [1, 2]) {
+    test(
+      'v$version on-disk migration preserves IDs, memberships, notes, drafts and FK protection',
+      () async {
+        final folder = await Directory(
+          'build/test_databases',
+        ).create(recursive: true);
+        final path =
+            '${folder.absolute.path}/migration-${DateTime.now().microsecondsSinceEpoch}.db';
+        final old = await databaseFactoryFfiNoIsolate.openDatabase(
+          path,
+          options: OpenDatabaseOptions(
+            version: version,
+            onCreate: (db, _) async {
+              for (final statement in File(
+                'test/fixtures/schema_v$version.sql',
+              ).readAsStringSync().split(';')) {
+                if (statement.trim().isNotEmpty) await db.execute(statement);
+              }
+            },
+          ),
         );
-      } finally {
-        await migrated.close();
-        await databaseFactoryFfiNoIsolate.deleteDatabase(path);
-      }
-    },
-  );
+        await old.insert('exercises', {
+          'id': 41,
+          'name': 'Bench',
+          'name_key': 'bench',
+        });
+        await old.insert('split_days', {
+          'id': 9,
+          'name': 'Push',
+          'name_key': 'push',
+        });
+        await old.insert('exercise_split_days', {
+          'exercise_id': 41,
+          'split_day_id': 9,
+        });
+        await old.insert('exercise_entries', {
+          'id': 52,
+          'exercise_id': 41,
+          'performed_at_ms': 1600000000000,
+          'performed_utc_offset_minutes': 120,
+          'note': 'Original note',
+          'created_at_ms': 1600000000000,
+          'updated_at_ms': 1600000000000,
+        });
+        await old.insert('entry_sets', {
+          'id': 61,
+          'entry_id': 52,
+          'position': 1,
+          'weight_grams': 80000,
+          if (version == 1) 'reps': 7 else 'reps_tenths': 70,
+        });
+        await old.insert('entry_drafts', {
+          'exercise_id': 41,
+          'editing_entry_id': 52,
+          'payload_json': EntryDraft.empty().encode(),
+          'updated_at_ms': 1600000000000,
+        });
+        await old.close();
+        final migrated = await AppDatabase.open(
+          factory: databaseFactoryFfiNoIsolate,
+          path: path,
+        );
+        try {
+          expect(await migrated.getVersion(), 3);
+          final repo = TrackerRepository(migrated);
+          expect((await repo.exercises()).single.note, isNull);
+          await repo.saveExercise('Bench', {9}, id: 41, note: '  Rack 2  ');
+          expect((await repo.exercises()).single.note, 'Rack 2');
+          await repo.saveExercise('Bench', {9}, id: 41, note: '  ');
+          expect((await repo.exercises()).single.note, isNull);
+          expect((await repo.history(41)).single.sets.single.repsTenths, 70);
+          expect((await repo.history(41)).single.note, 'Original note');
+          expect((await repo.draft(41))!.editingEntryId, 52);
+          expect(await repo.memberships(41), {9});
+          expect(await migrated.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+          await expectLater(
+            repo.deleteEmptyExercise(41),
+            throwsA(isA<DatabaseException>()),
+          );
+        } finally {
+          await migrated.close();
+          await databaseFactoryFfiNoIsolate.deleteDatabase(path);
+        }
+      },
+    );
+  }
 }

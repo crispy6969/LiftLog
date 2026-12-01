@@ -8,8 +8,13 @@ import '../../split_days/presentation/splits_screen.dart';
 import 'create_menu.dart';
 
 class LibraryScreen extends StatelessWidget {
-  const LibraryScreen({super.key, required this.repository});
+  const LibraryScreen({
+    super.key,
+    required this.repository,
+    required this.onEntryLogged,
+  });
   final TrackerRepository repository;
+  final VoidCallback onEntryLogged;
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 3,
@@ -28,7 +33,11 @@ class LibraryScreen extends StatelessWidget {
         Expanded(
           child: TabBarView(
             children: [
-              ExercisesScreen(repository: repository, manage: true),
+              ExercisesScreen(
+                repository: repository,
+                manage: true,
+                onEntryLogged: onEntryLogged,
+              ),
               _LocationsScreen(repository: repository),
               SplitsScreen(repository: repository),
             ],

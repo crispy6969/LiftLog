@@ -49,6 +49,7 @@ class TrackerRepository {
             archived: r['is_archived'] == 1,
             locationId: r['location_id'] as int?,
             locationName: r['location_name'] as String?,
+            note: r['note'] as String?,
             lastAtMs: r['performed_at_ms'] as int?,
             lastOffset: r['performed_utc_offset_minutes'] as int?,
           ),
@@ -72,13 +73,17 @@ class TrackerRepository {
     Set<int> splitIds, {
     int? id,
     int? locationId,
+    String? note,
   }) async {
     _requireName(name);
+    final trimmedNote = note?.trim();
     return db.transaction((tx) async {
       final row = <String, Object?>{
         'name': name.trim(),
         'name_key': nameKey(name),
         'location_id': locationId,
+        if (trimmedNote != null)
+          'note': trimmedNote.isEmpty ? null : trimmedNote,
       };
       final exerciseId = id ?? await tx.insert('exercises', row);
       if (id != null) {

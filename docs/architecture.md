@@ -7,7 +7,7 @@ HTTP clients, cloud dependencies or background synchronization tasks.
 
 ## Storage
 
-The authoritative v2 SQL is [schema.sql](../lib/core/database/schema.sql), loaded
+The authoritative v3 SQL is [schema.sql](../lib/core/database/schema.sql), loaded
 as a Flutter asset by `AppDatabase`. On mobile, `sqflite` opens `liftlog.db` in
 the app's private database directory. Foreign keys are enabled on every
 connection. Tests inject an in-memory FFI database factory.
@@ -71,7 +71,7 @@ An abrupt process termination can still interrupt the latest uncommitted write.
 
 ## Backup interface
 
-JSON format version 2 contains `formatVersion`, `appVersion`, `exportedAtUtc`
+JSON format version 3 contains `formatVersion`, `appVersion`, `exportedAtUtc`
 and an array named after each of the eight database tables. Rows use the exact
 database column names/types, including nullable fields, IDs and draft JSON.
 
@@ -86,9 +86,9 @@ An insertion failure rolls back deletions and inserts. Restore is never a merge.
 No platform automatic backup is promised; Android's automatic app backup is
 disabled. The exported JSON is unencrypted and includes notes/drafts.
 
-## Version 2 migration and compatibility
+## Migrations and compatibility
 
-`AppDatabase.version` is 2. The v1 upgrade rebuilds exercises to replace global name uniqueness with uniqueness per nullable location, preserving IDs and all referencing rows. Existing exercises get a null location (Any location). Set rows retain their IDs/order/weights while whole reps are multiplied by 10 into `reps_tenths`. Draft JSON retains the user’s original input strings.
+`AppDatabase.version` is 3. The v1-to-v2 migration rebuilds exercises to replace global name uniqueness with uniqueness per nullable location, preserving IDs and references. Existing exercises get a null location (Any location). Set rows retain their IDs, order and weights while whole reps are multiplied by 10 into `reps_tenths`. Draft JSON retains the original input strings. Version 3 adds nullable `exercises.note` for equipment details. Exercise notes are independent of performance notes.
 
 Foreign keys are temporarily disabled before the upgrade transaction to rebuild the parent table, checked inside the transaction, then enabled on open. Migration errors roll back; no destructive fallback is used. The on-disk migration test uses the original SQL fixture and verifies notes, references, drafts and deletion protection.
 
@@ -96,7 +96,7 @@ Locations have unique normalized names. Deleting an assigned location is refused
 
 `body_weights` stores a unique ISO calendar date, positive integer grams, optional note, and created/updated timestamps. Entries can be edited/deleted. Graph coordinates use actual date spacing; single-point and constant-weight series have a nonzero plotting range. Graph rendering uses Flutter’s CustomPainter without an external chart service or dependency.
 
-Backup format 2 adds locations/body weights and uses reps_tenths. A v1 backup is upgraded in memory before validation, with empty new tables, null exercise locations and multiplied reps. Restore remains replacement, not merge.
+Backup format 3 includes exercise notes. Older backups are upgraded in memory before validation. Format 2 adds locations and body weights and uses `reps_tenths`. Restoring v1 fills the new tables with empty arrays, assigns null exercise locations and converts whole reps. Both older formats set exercise notes to null.
 
 For future schema changes, increment the database version, add a sequential transactional migration, update creation SQL, and test an old populated fixture. Update backup format compatibility when column types change.
 
@@ -104,7 +104,7 @@ For future schema changes, increment the database version, add a sequential tran
 
 The root auth gate shows Log in/Sign up before constructing any feature screens. It accepts any email/password, stores only the email in memory, never persists the password and resets on a cold start. Logout disposes the four-tab shell; local data is deliberately shared across mock sessions. This is a prototype UI gate, not real authentication or data isolation.
 
-Workout, Weight, Manage and Profile are bottom destinations. Manage exposes exercise, location and split CRUD; Profile → Settings is the sole entry to Backup & restore. A fresh performance draft seeds blank rows matching the latest entry and shows corresponding previous-set values. Restored drafts preserve their row count; comparison excludes the entry currently being edited.
+Workout, Weight, Manage and Profile are bottom destinations. Manage exposes exercise, location and split CRUD. Profile → Settings is the sole entry to Backup & restore. A fresh performance draft copies the weights and reps from the latest entry and starts with its own date and note. An unfinished draft takes precedence. Saving from Workout returns to the same list with its current search and filters. Comparison excludes the entry currently being edited.
 
 ## Validation
 

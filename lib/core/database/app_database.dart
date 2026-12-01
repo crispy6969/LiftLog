@@ -3,7 +3,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 class AppDatabase {
-  static const version = 2;
+  static const version = 3;
 
   static Future<Database> open({DatabaseFactory? factory, String? path}) async {
     final selected = factory ?? databaseFactory;
@@ -28,8 +28,8 @@ class AppDatabase {
             if (statement.trim().isNotEmpty) await db.execute(statement);
           }
         },
-        onUpgrade: (db, oldVersion, newVersion) async {
-          if (oldVersion == 1 && newVersion == 2) {
+        onUpgrade: (db, oldVersion, _) async {
+          if (oldVersion == 1) {
             await db.execute(
               'CREATE TABLE locations (id INTEGER PRIMARY KEY, name TEXT NOT NULL CHECK(length(trim(name)) > 0), name_key TEXT NOT NULL UNIQUE CHECK(length(name_key) > 0))',
             );
@@ -66,8 +66,9 @@ class AppDatabase {
                 'Migration could not preserve database relationships.',
               );
             }
-          } else {
-            throw StateError('No migration from $oldVersion to $newVersion.');
+          }
+          if (oldVersion < 3) {
+            await db.execute('ALTER TABLE exercises ADD COLUMN note TEXT');
           }
         },
         onDowngrade: (db, oldVersion, newVersion) async {

@@ -10,7 +10,7 @@ database is required. New installations start empty.
 - Create/rename exercises and split days; exercises can belong to multiple splits.
 - Search exercises and combine search with a split or Unassigned filter.
 - Log ordered sets in kilograms and fractional repetitions (up to one decimal).
-- See each matching set from the latest saved performance beside the current input; new entries start with the same number of blank sets.
+- New entries copy the weights and reps from the latest saved performance and show the previous values beside the editable inputs.
 - Assign exercises to one gym or Any location; combine location, split and search filters.
 - Track one body-weight measurement per day, with notes and a time-based graph.
 - Use mock Log in/Sign up forms; all credentials, including blank fields, work.
@@ -24,7 +24,9 @@ database is required. New installations start empty.
 
 Bottom navigation has Workout, Weight, Manage and Profile. Manage contains exercises, locations and split days; Profile → Settings contains Backup & restore. Mock login is required after a cold start. It has no server check, stores no password, and all mock logins share this device’s local data. Logging out keeps that data.
 
-The schema upgrades from v1 to v2 automatically, preserving history, notes, memberships and drafts. Existing exercises become Any location, and stored whole reps are converted to exact tenths (7 becomes 70 internally and still displays as 7). Backups exported by version 1 remain importable; new exports use format 2 and include locations and body weights. Export a backup before updating, then install the new APK with `adb install -r` using the same signing key.
+The schema upgrades automatically, preserving history, notes, memberships and drafts. A v1 upgrade assigns existing exercises to Any location and converts whole reps to exact tenths. A v2 upgrade adds an optional exercise note. New backups use format 3, and both older formats remain importable. To install an update, use `adb install -r` with the same signing key.
+
+On Workout, creating an exercise preselects the current gym and split. An optional exercise note is shown when opening the exercise and can record details such as which machine to use. Saving a new performance from Workout returns to the same filtered list.
 
 ## Run on Android
 

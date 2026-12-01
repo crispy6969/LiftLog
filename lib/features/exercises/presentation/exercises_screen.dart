@@ -13,10 +13,12 @@ class ExercisesScreen extends StatefulWidget {
     required this.repository,
     this.archived = false,
     this.manage = false,
+    this.onEntryLogged,
   });
   final TrackerRepository repository;
   final bool archived;
   final bool manage;
+  final VoidCallback? onEntryLogged;
   @override
   State<ExercisesScreen> createState() => _ExercisesScreenState();
 }
@@ -74,7 +76,34 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
   }
 
   Future<void> create() async {
-    await showCreateMenu(context, widget.repository);
+    await showCreateMenu(
+      context,
+      widget.repository,
+      initialSplitId: widget.manage ? null : splitId,
+      initialLocationId: widget.manage ? null : locationId,
+    );
+    await refresh();
+  }
+
+  Future<void> openExercise(Exercise exercise) async {
+    final logged = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            ExerciseScreen(repository: widget.repository, exercise: exercise),
+      ),
+    );
+    if (!mounted) return;
+    if (logged == true) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Entry saved')));
+      final onEntryLogged = widget.onEntryLogged;
+      if (onEntryLogged != null) {
+        onEntryLogged();
+        return;
+      }
+    }
     await refresh();
   }
 
@@ -367,18 +396,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                                   ],
                                 )
                               : const Icon(Icons.chevron_right),
-                          onTap: () async {
-                            await Navigator.push<void>(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ExerciseScreen(
-                                  repository: widget.repository,
-                                  exercise: exercise,
-                                ),
-                              ),
-                            );
-                            await refresh();
-                          },
+                          onTap: () => openExercise(exercise),
                         );
                       },
                     ),

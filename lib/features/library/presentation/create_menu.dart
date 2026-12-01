@@ -6,8 +6,10 @@ import '../../split_days/presentation/split_form.dart';
 
 Future<void> showCreateMenu(
   BuildContext context,
-  TrackerRepository repository,
-) async {
+  TrackerRepository repository, {
+  int? initialSplitId,
+  int? initialLocationId,
+}) async {
   final choice = await showModalBottomSheet<String>(
     context: context,
     builder: (context) => SafeArea(
@@ -30,7 +32,12 @@ Future<void> showCreateMenu(
   );
   if (!context.mounted) return;
   if (choice == 'exercise') {
-    await exerciseForm(context, repository);
+    await exerciseForm(
+      context,
+      repository,
+      initialSplitId: initialSplitId,
+      initialLocationId: initialLocationId,
+    );
     return;
   }
   if (choice == 'split') {

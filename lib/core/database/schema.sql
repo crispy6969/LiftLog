@@ -13,7 +13,8 @@ CREATE TABLE exercises (
   name TEXT NOT NULL CHECK (length(trim(name)) > 0),
   name_key TEXT NOT NULL CHECK (length(name_key) > 0),
   location_id INTEGER REFERENCES locations(id) ON DELETE RESTRICT,
-  is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1))
+  is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+  note TEXT
 );
 CREATE UNIQUE INDEX idx_exercise_any_name ON exercises(name_key) WHERE location_id IS NULL;
 CREATE UNIQUE INDEX idx_exercise_location_name ON exercises(name_key, location_id) WHERE location_id IS NOT NULL;

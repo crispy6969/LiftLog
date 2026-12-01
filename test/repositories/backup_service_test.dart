@@ -16,7 +16,9 @@ void main() {
     service = BackupService(db);
     await repository.saveSplit('Push');
     final split = (await repository.splits()).single;
-    final id = await repository.saveExercise('Bench', {split.id});
+    final id = await repository.saveExercise('Bench', {
+      split.id,
+    }, note: 'Rack by the mirror');
     final draft = EntryDraft.empty()..note = 'Recovery note';
     draft.sets.first
       ..weight = '80'
@@ -40,8 +42,19 @@ void main() {
       restored.remove('exportedAtUtc');
       original.remove('exportedAtUtc');
       expect(restored, original);
+      expect((await repository.exercises()).single.note, 'Rack by the mirror');
     },
   );
+  test('v2 backup restores exercise rows without a note', () async {
+    final json = jsonDecode(await service.export()) as Map<String, dynamic>;
+    json['formatVersion'] = 2;
+    final row =
+        (json['exercises'] as List<dynamic>).single as Map<String, dynamic>;
+    row.remove('note');
+    await service.restore(jsonEncode(json));
+    expect((await repository.exercises()).single.note, isNull);
+    expect(await repository.history(row['id'] as int), hasLength(1));
+  });
   test('invalid backups preserve every current table', () async {
     final source = await service.export();
     final cases = <void Function(Map<String, dynamic>)>[

@@ -50,8 +50,8 @@ class EntryController extends ChangeNotifier {
     entries = rows.take(30).toList();
   }
 
-  EntryDraft _newDraft() => EntryDraft.empty(
-    setCount: entries.isEmpty ? 1 : entries.first.sets.length,
+  EntryDraft _newDraft() => EntryDraft.newPerformance(
+    previousSets: entries.isEmpty ? const [] : entries.first.sets,
   );
 
   ExerciseEntry? get comparison {
@@ -136,7 +136,7 @@ class EntryController extends ChangeNotifier {
     changed();
   }
 
-  Future<void> save() async {
+  Future<void> save({bool reloadHistory = true}) async {
     draft.validate();
     busy = true;
     _emit();
@@ -145,7 +145,7 @@ class EntryController extends ChangeNotifier {
       await repository.saveEntry(exerciseId, draft);
       hasDraft = false;
       draftError = null;
-      await _history();
+      if (reloadHistory) await _history();
       draft = _newDraft();
     } finally {
       busy = false;
@@ -159,11 +159,13 @@ class EntryController extends ChangeNotifier {
     try {
       await _queue;
       await repository.deleteEntry(entry.id);
-      if (draft.editingEntryId == entry.id) {
-        draft = EntryDraft.empty();
+      final resetDraft = !hasDraft || draft.editingEntryId == entry.id;
+      if (resetDraft) {
         hasDraft = false;
+        draftError = null;
       }
       await _history();
+      if (resetDraft) draft = _newDraft();
     } finally {
       busy = false;
       _emit();

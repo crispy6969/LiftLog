@@ -8,7 +8,7 @@ import '../../entries/models/entry.dart';
 const _columns = <String, Set<String>>{
   'locations': {'id', 'name', 'name_key'},
   'split_days': {'id', 'name', 'name_key'},
-  'exercises': {'id', 'name', 'name_key', 'is_archived', 'location_id'},
+  'exercises': {'id', 'name', 'name_key', 'is_archived', 'location_id', 'note'},
   'exercise_split_days': {'exercise_id', 'split_day_id'},
   'exercise_entries': {
     'id',
@@ -44,10 +44,11 @@ class BackupDocument {
   static BackupDocument parse(String source) {
     try {
       final json = jsonDecode(source) as Map<String, dynamic>;
-      if (json['formatVersion'] != 1 && json['formatVersion'] != 2) {
+      final version = json['formatVersion'];
+      if (version != 1 && version != 2 && version != 3) {
         throw const FormatException('Unsupported backup format.');
       }
-      if (json['formatVersion'] == 1) {
+      if (version == 1) {
         json['locations'] = <Object?>[];
         json['body_weights'] = <Object?>[];
         for (final row in json['exercises'] as List<dynamic>) {
@@ -57,6 +58,11 @@ class BackupDocument {
           final set = row as Map<String, dynamic>;
           set['reps_tenths'] =
               _integer(set.remove('reps'), min: 1, max: 2147483647) * 10;
+        }
+      }
+      if (version != 3) {
+        for (final row in json['exercises'] as List<dynamic>) {
+          (row as Map<String, dynamic>)['note'] = null;
         }
       }
       if (json['appVersion'] is! String ||
@@ -147,6 +153,9 @@ class BackupDocument {
       if (row['location_id'] != null) {
         reference('locations', row['location_id']);
       }
+      if (row['note'] != null && row['note'] is! String) {
+        throw const FormatException('Invalid exercise note.');
+      }
     }
     final days = <String>{};
     for (final row in tables['body_weights']!) {
@@ -235,8 +244,8 @@ class BackupService {
 
   Future<String> export() => db.transaction((tx) async {
     final document = <String, Object?>{
-      'formatVersion': 2,
-      'appVersion': '1.1.0',
+      'formatVersion': 3,
+      'appVersion': '1.1.2',
       'exportedAtUtc': DateTime.now().toUtc().toIso8601String(),
     };
     for (final table in _columns.keys) {

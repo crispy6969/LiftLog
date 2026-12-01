@@ -7,6 +7,7 @@ class Exercise {
     this.lastOffset,
     this.locationId,
     this.locationName,
+    this.note,
   });
   final int id;
   final String name;
@@ -15,6 +16,7 @@ class Exercise {
   final int? lastOffset;
   final int? locationId;
   final String? locationName;
+  final String? note;
 }
 
 class Location {

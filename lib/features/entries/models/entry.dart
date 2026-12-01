@@ -29,6 +29,9 @@ class ExerciseEntry {
 
 class SetInput {
   SetInput({this.weight = '', this.reps = ''});
+  SetInput.fromLoggedSet(LoggedSet set)
+    : weight = kilograms(set.grams),
+      reps = repetitions(set.repsTenths);
   String weight;
   String reps;
   Map<String, Object?> toJson() => {'weight': weight, 'reps': reps};
@@ -42,12 +45,15 @@ class EntryDraft {
     this.note = '',
     this.editingEntryId,
   });
-  factory EntryDraft.empty({int setCount = 1}) {
+  factory EntryDraft.empty() => EntryDraft.newPerformance();
+  factory EntryDraft.newPerformance({List<LoggedSet> previousSets = const []}) {
     final now = DateTime.now();
     return EntryDraft(
       performedAtMs: now.millisecondsSinceEpoch,
       offsetMinutes: now.timeZoneOffset.inMinutes,
-      sets: List.generate(setCount, (_) => SetInput()),
+      sets: previousSets.isEmpty
+          ? [SetInput()]
+          : previousSets.map(SetInput.fromLoggedSet).toList(),
     );
   }
   factory EntryDraft.fromEntry(ExerciseEntry entry) => EntryDraft(
@@ -55,14 +61,7 @@ class EntryDraft {
     offsetMinutes: entry.offsetMinutes,
     editingEntryId: entry.id,
     note: entry.note ?? '',
-    sets: entry.sets
-        .map(
-          (s) => SetInput(
-            weight: kilograms(s.grams),
-            reps: repetitions(s.repsTenths),
-          ),
-        )
-        .toList(),
+    sets: entry.sets.map(SetInput.fromLoggedSet).toList(),
   );
   factory EntryDraft.decode(String payload, {int? editingEntryId}) {
     final json = jsonDecode(payload) as Map<String, dynamic>;

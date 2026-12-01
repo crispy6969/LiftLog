@@ -39,7 +39,7 @@ void main() {
   );
 
   testWidgets(
-    'phone-sized location/split filters share a row and new sets compare directly with the latest',
+    'phone-sized filters share a row and a new workout prefills previous sets',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -82,10 +82,14 @@ void main() {
         findsNWidgets(3),
       );
       expect(find.text('80 kg × 7.5 reps'), findsOneWidget);
-      final inputs = tester.widgetList<TextFormField>(
+      final reps = tester.widgetList<TextFormField>(
         find.widgetWithText(TextFormField, 'Repetitions'),
       );
-      expect(inputs.every((input) => input.initialValue!.isEmpty), isTrue);
+      final weights = tester.widgetList<TextFormField>(
+        find.widgetWithText(TextFormField, 'Weight (kg)'),
+      );
+      expect(reps.map((input) => input.initialValue), ['7.5', '7', '6']);
+      expect(weights.map((input) => input.initialValue), ['80', '75', '70']);
       expect(tester.takeException(), isNull);
     },
   );

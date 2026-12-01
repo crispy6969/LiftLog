@@ -26,7 +26,10 @@ class _AppShellState extends State<AppShell> {
     body: switch (selected) {
       0 => ExercisesScreen(repository: widget.repository),
       1 => WeightScreen(repository: widget.repository),
-      2 => LibraryScreen(repository: widget.repository),
+      2 => LibraryScreen(
+        repository: widget.repository,
+        onEntryLogged: () => setState(() => selected = 0),
+      ),
       _ => ProfileScreen(
         repository: widget.repository,
         email: widget.email,

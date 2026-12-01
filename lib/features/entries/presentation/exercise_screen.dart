@@ -306,13 +306,12 @@ class _ExerciseScreenState extends State<ExerciseScreen>
                     TextFormField(
                       initialValue: draft.note,
                       enabled: !controller.busy,
-                      minLines: 2,
-                      maxLines: 5,
+                      minLines: 1,
+                      maxLines: 3,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: const InputDecoration(
                         labelText: 'Note (optional)',
-                        hintText:
-                            'Anything that helps explain this performance',
+                        isDense: true,
                       ),
                       onChanged: (value) {
                         draft.note = value;
@@ -369,9 +368,13 @@ class _ExerciseScreenState extends State<ExerciseScreen>
                         ? null
                         : () => _run(() async {
                             if (!_form.currentState!.validate()) return;
-                            await controller.save();
-                            if (mounted) {
-                              FocusScope.of(context).unfocus();
+                            final isNew = draft.editingEntryId == null;
+                            await controller.save(reloadHistory: !isNew);
+                            if (!mounted) return;
+                            FocusScope.of(context).unfocus();
+                            if (isNew) {
+                              Navigator.pop<bool>(context, true);
+                            } else {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(content: Text('Entry saved')),
                               );
@@ -552,6 +555,16 @@ class _ExerciseScreenState extends State<ExerciseScreen>
                             : 'Last performed: ${daysAgo(DateTime.now(), controller.entries.first.localTime)}',
                       ),
                     ),
+                    if (widget.exercise.note case final note?
+                        when note.isNotEmpty)
+                      Card(
+                        child: ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.notes_outlined),
+                          title: const Text('Exercise note'),
+                          subtitle: Text(note),
+                        ),
+                      ),
                     if (widget.exercise.archived)
                       const Card(
                         child: Padding(
